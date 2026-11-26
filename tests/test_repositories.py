@@ -247,6 +247,34 @@ def test_list_all_and_list_by_status_return_matching_entries(
     assert library_repo.list_by_status("dismissed") == [entries[2]]
 
 
+def test_browse_items_load_display_fields_with_one_query(
+    movie_repo, library_repo, connection, movie_factory
+):
+    watched = movie_factory(1, "Watched film")
+    watchlist = movie_factory(2, "Watchlist film")
+    watchlist.poster_path = None
+    with connection:
+        movie_repo.save(watched)
+        movie_repo.save(watchlist)
+        library_repo.save(LibraryEntry(watched.id, "watched", True, False, 8))
+        library_repo.save(LibraryEntry(watchlist.id, "watchlist", None, None, None))
+
+    statements = []
+    connection.set_trace_callback(statements.append)
+    browse_items = library_repo.list_browse_items()
+    connection.set_trace_callback(None)
+
+    assert len(statements) == 1
+    by_id = {item.id: item for item in browse_items}
+    assert by_id[watched.id].title == "Watched film"
+    assert by_id[watched.id].rating == 8
+    assert by_id[watched.id].liked is True
+    assert by_id[watched.id].poster_path == watched.poster_path
+    assert by_id[watchlist.id].status == "watchlist"
+    assert by_id[watchlist.id].poster_path is None
+    assert by_id[watchlist.id].created_at
+
+
 def test_mark_watched_update_rating_and_like_update_the_entry(
     movie_repo, library_repo, connection, movie_factory
 ):

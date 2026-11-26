@@ -1,0 +1,24 @@
+[theme]
+font = "'DM Sans':https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap"
+headingFont = "Fraunces:https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700&display=swap"
+headingFontSizes = ["32px", "24px", "18px", "16px", "14px", "12px"]
+metricValueFontSize = "1.5rem"
+baseRadius = "0.55rem"
+paddingTop = "0.5rem"
+paddingBottom = "1rem"
+
+[theme.light]
+primaryColor = "#795347"
+backgroundColor = "#EBE3DD"
+secondaryBackgroundColor = "#F7F2EB"
+textColor = "#2A201C"
+borderColor = "#CBB7AA"
+linkColor = "#67483D"
+
+[theme.dark]
+primaryColor = "#916654"
+backgroundColor = "#1B1513"
+secondaryBackgroundColor = "#332622"
+textColor = "#F5EEE8"
+borderColor = "#6A5148"
+linkColor = "#DCC0B2"

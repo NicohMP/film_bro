@@ -148,6 +148,23 @@ class LibraryEntry:
         self.liked = True
 
 
+@dataclass(frozen=True)
+class LibraryBrowseItem:
+    """The movie and library fields needed to browse saved films."""
+
+    id: int
+    title: str
+    overview: str
+    release_date: str | None
+    vote_avg: float | None
+    vote_count: int | None
+    poster_path: str | None
+    status: MovieStatus
+    liked: bool
+    rating: int | None
+    created_at: str
+
+
 @dataclass
 class LibraryItem:
     movie: Movie

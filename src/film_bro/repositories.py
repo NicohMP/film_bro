@@ -6,6 +6,7 @@ from .models import (
     Director,
     Event,
     EventType,
+    LibraryBrowseItem,
     LibraryEntry,
     Movie,
     MovieGenre,
@@ -314,6 +315,32 @@ class LibraryRepository:
         rows = self.connection.execute("""SELECT * FROM library_entries""").fetchall()
         entries = [self._row_to_entry(row) for row in rows]
         return entries
+
+    def list_browse_items(self) -> list[LibraryBrowseItem]:
+        """Load the library shelf in one query, without movie credits or keywords."""
+        rows = self.connection.execute("""
+            SELECT m.id, m.title, m.overview, m.release_date, m.vote_avg,
+                   m.vote_count, m.poster_path, l.status, l.liked, l.rating,
+                   l.created_at
+            FROM library_entries AS l
+            JOIN movies AS m ON m.id = l.movie_id
+            """).fetchall()
+        return [
+            LibraryBrowseItem(
+                id=row["id"],
+                title=row["title"],
+                overview=row["overview"],
+                release_date=row["release_date"],
+                vote_avg=row["vote_avg"],
+                vote_count=row["vote_count"],
+                poster_path=row["poster_path"],
+                status=row["status"],
+                liked=bool(row["liked"]),
+                rating=row["rating"],
+                created_at=row["created_at"],
+            )
+            for row in rows
+        ]
 
     def list_by_status(self, status: MovieStatus) -> list[LibraryEntry]:
         rows = self.connection.execute(
