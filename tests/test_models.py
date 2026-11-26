@@ -167,6 +167,9 @@ def test_movie_from_json_parses_all_metadata():
         "title": "Test Movie",
         "overview": "A test overview.",
         "release_date": "2025-01-02",
+        "vote_average": 4.6,
+        "vote_count": 28,
+        "poster_path": "/test-poster.jpg",
         "genres": [{"id": 18, "name": "Drama"}],
         "keywords": {
             "keywords": [{"id": 42, "name": "friendship"}],
@@ -186,10 +189,26 @@ def test_movie_from_json_parses_all_metadata():
     assert movie.title == "Test Movie"
     assert movie.overview == "A test overview."
     assert movie.release_date == "2025-01-02"
+    assert movie.vote_avg == 4.6
+    assert movie.vote_count == 28
+    assert movie.poster_path == "/test-poster.jpg"
     assert movie.genres == [MovieGenre(id=18, name="Drama")]
     assert movie.keywords == [MovieKeyword(id=42, name="friendship")]
     assert movie.cast == [Actor(id=7, name="Test Actor")]
     assert movie.director == Director(id=9, name="Test Director")
+
+    data["poster_path"] = None
+    assert Movie.from_json(data).poster_path == ""
+    del data["poster_path"]
+    assert Movie.from_json(data).poster_path is None
+
+    data["credits"]["crew"] = []
+    assert Movie.from_json(data).director is None
+
+    del data["vote_average"], data["vote_count"]
+    movie_without_votes = Movie.from_json(data)
+    assert movie_without_votes.vote_avg is None
+    assert movie_without_votes.vote_count is None
 
 
 def _sample_movie() -> Movie:
@@ -198,6 +217,8 @@ def _sample_movie() -> Movie:
         title="Test Movie",
         overview="A test overview.",
         release_date="2025-01-02",
+        vote_avg=8.2,
+        vote_count=147,
         genres=[MovieGenre(id=18, name="Drama")],
         keywords=[MovieKeyword(id=42, name="friendship")],
         cast=[Actor(id=7, name="Test Actor")],

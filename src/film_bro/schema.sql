@@ -3,6 +3,9 @@ CREATE TABLE IF NOT EXISTS movies ( -- create a new table
     title           TEXT NOT NULL, -- NOT NULL = the column cannot be missing
     overview        TEXT NOT NULL DEFAULT '', --- DEFAULT = value SQLite supplies column omitted.
     release_date    TEXT,
+    vote_avg        REAL,
+    vote_count      INTEGER ,
+    poster_path     TEXT, -- NULL = not fetched; '' = fetched with no poster
     fetched_at      TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

@@ -1,6 +1,6 @@
 from typing import Optional, Literal
 from .models import Movie, LibraryEntry, Actor, Director, LibraryItem, MovieStatus
-from .tmdb_client import fetch_tmbd_movie
+from .tmdb_client import fetch_tmbd_movie, get_movie_poster_path
 from .repositories import LibraryRepository, MovieRepository
 from sqlite3 import Connection
 
@@ -10,6 +10,16 @@ class LibraryService:
         self.connection = connection
         self.movie_repo = MovieRepository(connection=connection)
         self.lib_repo = LibraryRepository(connection=connection)
+
+    def ensure_poster_path(self, movie: Movie) -> str:
+        """Fetch and persist a poster once for a movie stored before this field."""
+        if movie.poster_path is not None:
+            return movie.poster_path
+        poster_path = get_movie_poster_path(movie.id)
+        with self.connection:
+            self.movie_repo.set_poster_path(movie.id, poster_path)
+        movie.poster_path = poster_path
+        return poster_path
 
     def add_to_watchlist(self, title: str, year: int | None = None):
         movie = fetch_tmbd_movie(title=title, year=year)

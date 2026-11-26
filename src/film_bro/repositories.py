@@ -23,7 +23,7 @@ class MovieRepository:
 
     def get_movie(self, movie_id: int) -> Movie | None:
         row = self.connection.execute(
-            """ SELECT id, title, overview, release_date FROM movies WHERE id = ?""",
+            """ SELECT id, title, overview, vote_avg, vote_count, poster_path, release_date FROM movies WHERE id = ?""",
             (movie_id,),
         ).fetchone()
 
@@ -40,7 +40,7 @@ class MovieRepository:
         # permet de mettre suffisament de conteneurs de valeurs dans chaque requette
         placeholders = ", ".join("?" for _ in unique_movie_ids)
         rows = self.connection.execute(
-            f""" SELECT id, title, overview, release_date FROM movies
+            f""" SELECT id, title, overview, vote_avg, vote_count, poster_path, release_date FROM movies
             WHERE id IN ({placeholders})""",
             unique_movie_ids,
         ).fetchall()
@@ -63,6 +63,13 @@ class MovieRepository:
         ).fetchone()
         return row is not None
 
+    def set_poster_path(self, movie_id: int, poster_path: str) -> None:
+        """Record a fetched poster path without replacing other movie metadata."""
+        self.connection.execute(
+            "UPDATE movies SET poster_path = ? WHERE id = ?",
+            (poster_path, movie_id),
+        )
+
     def _row_to_movie(self, row: sqlite3.Row) -> Movie:
         movie_id = row["id"]
         return Movie(
@@ -70,6 +77,9 @@ class MovieRepository:
             title=row["title"],
             overview=row["overview"],
             release_date=row["release_date"],
+            vote_avg=row["vote_avg"],
+            vote_count=row["vote_count"],
+            poster_path=row["poster_path"],
             genres=self._load_genres(movie_id),
             keywords=self._load_keywords(movie_id),
             cast=self._load_cast(movie_id),
@@ -79,19 +89,25 @@ class MovieRepository:
     def _upsert_movie(self, movie: Movie) -> None:
         self.connection.execute(
             """
-        INSERT INTO movies (id, title, overview, release_date)
-        VALUES (?,?,?,?)
+        INSERT INTO movies (id, title, overview, release_date, vote_avg, vote_count, poster_path)
+        VALUES (?,?,?,?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET
             title = excluded.title,
             overview = excluded.overview,
             release_date = excluded.release_date,
-            fetched_at = CURRENT_TIMESTAMP
+            vote_avg = excluded.vote_avg,
+            vote_count = excluded.vote_count,
+            poster_path = COALESCE(excluded.poster_path, movies.poster_path),
+            fetched_at = CURRENT_TIMESTAMP;
         """,
             (
                 movie.id,
                 movie.title,
                 movie.overview,
                 movie.release_date,
+                movie.vote_avg,
+                movie.vote_count,
+                movie.poster_path,
             ),
         )
 
@@ -138,9 +154,10 @@ class MovieRepository:
         )
 
     def _replace_credits(self, movie: Movie) -> None:
-        people_by_id = {
-            person.id: person.name for person in [*movie.cast, movie.director]
-        }
+        people = [*movie.cast]
+        if movie.director is not None:
+            people.append(movie.director)
+        people_by_id = {person.id: person.name for person in people}
         self.connection.executemany(
             """
             INSERT INTO people (id, name)
@@ -156,17 +173,26 @@ class MovieRepository:
             (movie.id,),
         )
 
-        cast_rows = [
-            (movie.id, actor.id, "cast", None, billing_order)
-            for billing_order, actor in enumerate(movie.cast)
-        ]
-        director_row = (movie.id, movie.director.id, "director", None, None)
+        # A movie can have only one credit per person and role.  TMDB results can
+        # occasionally contain the same person more than once in the cast list,
+        # so retain their first (highest-billed) occurrence.
+        credit_rows = []
+        cast_person_ids = set()
+        for billing_order, actor in enumerate(movie.cast):
+            if actor.id in cast_person_ids:
+                continue
+
+            cast_person_ids.add(actor.id)
+            credit_rows.append((movie.id, actor.id, "cast", None, billing_order))
+
+        if movie.director is not None:
+            credit_rows.append((movie.id, movie.director.id, "director", None, None))
         self.connection.executemany(
             """
             INSERT INTO movie_credits (movie_id,person_id,role,character,billing_order)
             VALUES (?, ?, ?, ?, ?)
             """,
-            [*cast_rows, director_row],
+            credit_rows,
         )
 
     def _load_genres(self, movie_id: int) -> list[MovieGenre]:
@@ -215,7 +241,7 @@ class MovieRepository:
 
         return [Actor(id=row["id"], name=row["name"]) for row in rows]
 
-    def _load_director(self, movie_id: int) -> Director:
+    def _load_director(self, movie_id: int) -> Director | None:
         row = self.connection.execute(
             """
             SELECT people.id, people.name
@@ -229,10 +255,7 @@ class MovieRepository:
             (movie_id,),
         ).fetchone()
 
-        if row is None:
-            raise LookupError(f"No director stored for movie {movie_id}")
-
-        return Director(id=row["id"], name=row["name"])
+        return None if row is None else Director(id=row["id"], name=row["name"])
 
 
 class LibraryRepository:

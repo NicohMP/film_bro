@@ -37,21 +37,34 @@ class Movie:
     genres: list[MovieGenre]
     keywords: list[MovieKeyword]
     cast: list[Actor]
-    director: Director
+    director: Director | None
+    vote_avg: float | None = None
+    vote_count: int | None = None
+    # None means not fetched yet; "" means TMDB confirmed there is no poster.
+    poster_path: str | None = None
 
     @classmethod
     def from_json(cls, data: dict):
         director_data = next(
-            crew_member
-            for crew_member in data["credits"]["crew"]
-            if crew_member["job"] == "Director"
+            (
+                crew_member
+                for crew_member in data["credits"]["crew"]
+                if crew_member.get("job") == "Director"
+            ),
+            None,
         )
+        poster_path = data.get("poster_path")
+        if "poster_path" in data and poster_path is None:
+            poster_path = ""
 
         return cls(
             id=data["id"],
             title=data["title"],
             overview=data["overview"],
             release_date=data["release_date"],
+            vote_avg=data.get("vote_average"),
+            vote_count=data.get("vote_count"),
+            poster_path=poster_path,
             genres=[
                 MovieGenre(id=genre["id"], name=genre["name"])
                 for genre in data["genres"]
@@ -64,9 +77,10 @@ class Movie:
                 Actor(id=actor["id"], name=actor["name"])
                 for actor in data["credits"]["cast"]
             ],
-            director=Director(
-                id=director_data["id"],
-                name=director_data["name"],
+            director=(
+                Director(id=director_data["id"], name=director_data["name"])
+                if director_data is not None
+                else None
             ),
         )
 
@@ -154,6 +168,7 @@ class LibraryItem:
             entry=entry,
             movie=movie,
         )
+
 
 
 # def create_entry(
