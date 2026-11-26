@@ -28,6 +28,9 @@ CREATE TABLE IF NOT EXISTS movie_genres (
         REFERENCES genres(id)
 );
 
+CREATE INDEX IF NOT EXISTS idx_movie_genres_genre_movie
+    ON movie_genres(genre_id, movie_id);
+
 CREATE TABLE IF NOT EXISTS keywords (
     id   INTEGER PRIMARY KEY,
     name TEXT NOT NULL
@@ -69,6 +72,9 @@ CREATE TABLE IF NOT EXISTS movie_keywords (
     FOREIGN KEY (keyword_id)
         REFERENCES keywords(id)
 );
+
+CREATE INDEX IF NOT EXISTS idx_movie_keywords_keyword_movie
+    ON movie_keywords(keyword_id, movie_id);
 
 
 
