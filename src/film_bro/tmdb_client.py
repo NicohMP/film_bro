@@ -63,6 +63,39 @@ def fetch_tmbd_movie(title: str, year: Optional[int] = None) -> Movie:
     return movie
 
 
+def get_recommendations_from_movie(
+    movie_id: int,
+    page: int = 1,
+    language: str = "en-US",
+    *,
+    token: str | None = None,
+    session: requests.Session | None = None,
+) -> dict:
+    """Return a recommendation page with lightweight movie results."""
+    if page < 1:
+        raise ValueError("La pagination TMDB commence à 1")
+    requester = session if session is not None else requests
+    resp = requester.get(
+        url=f"{BASE}/movie/{movie_id}/recommendations",
+        headers=_read_headers(token),
+        params={"language": language, "page": page},
+        timeout=(5, 20),
+    )
+    resp.raise_for_status()
+    return resp.json()
+
+
+def get_movie_keyword_ids(movie_id: int, *, token: str | None = None) -> set[int]:
+    """Fetch only the keyword IDs needed for recommendation scoring."""
+    resp = requests.get(
+        url=f"{BASE}/movie/{movie_id}/keywords",
+        headers=_read_headers(token),
+        timeout=(5, 20),
+    )
+    resp.raise_for_status()
+    return {keyword["id"] for keyword in resp.json()["keywords"]}
+
+
 def get_movie_poster_path(movie_id: int, *, token: str | None = None) -> str:
     """Fetch a poster for an older library movie; empty means no poster exists."""
     resp = requests.get(
