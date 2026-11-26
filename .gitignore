@@ -5,19 +5,27 @@ build/
 dist/
 wheels/
 *.egg-info
+.coverage
+.pytest_cache/
+.DS_Store
 
 # Virtual environments
 .venv
 
 # Variable environment
 .env
+.streamlit/secrets.toml
 
 # Databases
 data/*.db
 data/*.db-*
+data/*.db.backup*
 
-# Temp hide csv
+# Local datasets and exports
 *.csv
+ml-latest/
+/letterboxd-*/
+/letterboxd-*.zip
 
 # Notebooks
 notebooks/
