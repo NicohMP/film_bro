@@ -1,8 +1,11 @@
 import sqlite3
+from typing import cast
 
 from .models import (
     Actor,
     Director,
+    Event,
+    EventType,
     LibraryEntry,
     Movie,
     MovieGenre,
@@ -353,8 +356,82 @@ class LibraryRepository:
         self.connection.execute(
             """
             UPDATE library_entries
-            SET status = "dismissed", rejected = 1, rating = NULL, liked = 0 updated_at = CURRENT_TIMESTAMP
+            SET status = "dismissed", rejected = 1, rating = NULL, liked = 0, updated_at = CURRENT_TIMESTAMP
             WHERE movie_id = ?
             """,
             (movie_id,),
+        )
+
+
+class EventRepository:
+    def __init__(self, connection: sqlite3.Connection) -> None:
+        self.connection = connection
+
+    def add(self, event: Event) -> Event:
+        cursor = self.connection.execute(
+            """
+            INSERT INTO library_events (movie_id, event_type, rating)
+            VALUES (?, ?, ?)
+            """,
+            (event.movie_id, event.event_type, event.rating),
+        )
+        # Check wether sqlite id generation was successfull
+        event_id = cursor.lastrowid
+        if event_id is None:
+            raise RuntimeError("SQLite did not return an ID for the new event")
+
+        stored_event = self.get(event_id)
+        if stored_event is None:
+            raise RuntimeError(f"Could not reload newly created event {event_id}")
+
+        return stored_event
+
+    def get(self, event_id: int) -> Event | None:
+        row = self.connection.execute(
+            """
+            SELECT event_id, movie_id, event_type, rating, occurred_at
+            FROM library_events
+            WHERE event_id = ?
+            """,
+            (event_id,),
+        ).fetchone()
+
+        return None if row is None else self._row_to_event(row)
+
+    def recent(self, limit: int = 20) -> list[Event]:
+        if limit < 0:
+            raise ValueError("Event limit cannot be negative")
+
+        rows = self.connection.execute(
+            """
+            SELECT event_id, movie_id, event_type, rating, occurred_at
+            FROM library_events
+            ORDER BY occurred_at DESC, event_id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+
+        return [self._row_to_event(row) for row in rows]
+
+    def list_for_movie(self, movie_id: int) -> list[Event]:
+        rows = self.connection.execute(
+            """
+            SELECT event_id, movie_id, event_type, rating, occurred_at
+            FROM library_events
+            WHERE movie_id = ?
+            ORDER BY occurred_at, event_id
+            """,
+            (movie_id,),
+        ).fetchall()
+
+        return [self._row_to_event(row) for row in rows]
+
+    def _row_to_event(self, row: sqlite3.Row) -> Event:
+        return Event(
+            id=row["event_id"],
+            movie_id=row["movie_id"],
+            event_type=cast(EventType, row["event_type"]),
+            rating=row["rating"],
+            occurred_at=row["occurred_at"],
         )

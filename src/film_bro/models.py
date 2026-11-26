@@ -2,6 +2,14 @@ from dataclasses import dataclass
 from typing import Optional, Literal
 
 MovieStatus = Literal["watchlist", "watched", "dismissed"]
+EventType = Literal[
+    "added_to_watchlist",
+    "marked_watched",
+    "rated",
+    "liked",
+    "dismissed",
+    "removed",
+]
 
 
 @dataclass(frozen=True)
@@ -170,21 +178,22 @@ class LibraryItem:
         )
 
 
+@dataclass(frozen=True)
+class Event:
+    movie_id: int
+    event_type: EventType
+    rating: Optional[int] = None
+    id: Optional[int] = None
+    occurred_at: Optional[str] = None
 
-# def create_entry(
-#     movie: Movie,
-#     watched: bool,
-#     watchlist: bool,
-#     liked: Optional[bool],
-#     rejected: Optional[bool],
-#     rating: Optional[int],
-# ) -> LibraryEntry:
-#     if watched and watchlist:
-#         raise ValueError("either you watch it or you want to watch broski")
+    def __post_init__(self) -> None:
+        if self.rating is not None:
+            if not 1 <= self.rating <= 10:
+                raise ValueError("Event rating must be between 1 and 10")
+            if self.event_type not in ("marked_watched", "rated"):
+                raise ValueError(
+                    "Only marked_watched and rated events can contain a rating"
+                )
 
-#     status: MovieStatus = "watched" if (watched and (not watchlist)) else "watchlist"
-#     if rating is not None:
-#         assert rating in range(10)
-#     return LibraryEntry(
-#         movie_id=movie.id, status=status, liked=liked, rejected=rejected, rating=rating
-#     )
+        if self.event_type == "rated" and self.rating is None:
+            raise ValueError("A rated event must contain a rating")

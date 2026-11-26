@@ -91,3 +91,35 @@ CREATE TABLE IF NOT EXISTS library_entries (
     CHECK (status != 'dismissed' OR rejected IS TRUE), -- a dismissed movie must be rejected
     CHECK (rating IS NULL OR status = 'watched') -- can't rate a movie not watched
 );
+
+
+CREATE TABLE IF NOT EXISTS library_events (
+    event_id    INTEGER PRIMARY KEY,
+    movie_id    INTEGER NOT NULL
+                REFERENCES movies(id)
+                ON DELETE RESTRICT,
+    event_type  TEXT NOT NULL
+                CHECK (event_type IN (
+                    'added_to_watchlist',
+                    'marked_watched',
+                    'rated',
+                    'liked',
+                    'dismissed',
+                    'removed'
+                )),
+    rating      INTEGER NULL
+                CHECK (rating BETWEEN 1 AND 10 OR rating IS NULL),
+    occurred_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CHECK (
+        rating IS NULL
+        OR event_type IN ('marked_watched', 'rated')
+    ),
+    CHECK (event_type != 'rated' OR rating IS NOT NULL)
+);
+
+CREATE INDEX IF NOT EXISTS idx_library_events_movie_id
+    ON library_events(movie_id);
+
+CREATE INDEX IF NOT EXISTS idx_library_events_occurred_at
+    ON library_events(occurred_at DESC, event_id DESC);

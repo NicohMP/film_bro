@@ -269,6 +269,29 @@ def test_mark_watched_update_rating_and_like_update_the_entry(
     )
 
 
+def test_dismiss_clears_rating_and_liked(
+    movie_repo: MovieRepository,
+    library_repo: LibraryRepository,
+    connection,
+    movie_factory,
+):
+    movie: Movie = movie_factory()
+    entry = LibraryEntry(movie.id, "watched", True, False, 8)
+
+    with connection:
+        movie_repo.save(movie)
+        library_repo.save(entry)
+        library_repo.dismiss(movie.id)
+
+    assert library_repo.get(movie.id) == LibraryEntry(
+        movie_id=movie.id,
+        status="dismissed",
+        liked=False,
+        rejected=True,
+        rating=None,
+    )
+
+
 def test_remove_deletes_library_entry_but_preserves_movie(
     movie_repo, library_repo, connection, movie_factory
 ):
